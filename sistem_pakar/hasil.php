@@ -23,7 +23,7 @@ $hasilForward = prosesForwardChaining($koneksi, $data);
 
 if (!empty($hasilForward['error'])) {
     die("Terjadi kesalahan: " . htmlspecialchars(
-        $hasilForward['pesan'],
+        $hasilForward['pesan'] ?? 'Proses rekomendasi gagal.',
         ENT_QUOTES,
         'UTF-8'
     ));
@@ -96,7 +96,7 @@ $daftarKelas = [
     "K_HIGH" => "High Performance"
 ];
 
-foreach ($hasilForward["kesimpulan"] as $hasil) {
+foreach (($hasilForward["kesimpulan"] ?? []) as $hasil) {
     if (isset($daftarKelas[$hasil["kode"]])) {
         $kelas = $daftarKelas[$hasil["kode"]];
         break;
@@ -104,38 +104,7 @@ foreach ($hasilForward["kesimpulan"] as $hasil) {
 }
 
 // ==========================================
-// 7. MENGAMBIL FAKTA DATABASE
-// ==========================================
-
-$semuaIdFakta = array_unique(array_merge(
-    $hasilForward["fakta_awal"] ?? [],
-    $hasilForward["fakta_aktif"] ?? []
-));
-
-$namaFakta = [];
-
-if (!empty($semuaIdFakta)) {
-
-    $placeholder = implode(
-        ",",
-        array_fill(0, count($semuaIdFakta), "?")
-    );
-
-    $queryNamaFakta = $koneksi->prepare("
-        SELECT id, kode, nama_fakta
-        FROM fakta
-        WHERE id IN ($placeholder)
-    ");
-
-    $queryNamaFakta->execute(array_values($semuaIdFakta));
-
-    foreach ($queryNamaFakta->fetchAll(PDO::FETCH_ASSOC) as $fakta) {
-        $namaFakta[(int)$fakta["id"]] = $fakta;
-    }
-}
-
-// ==========================================
-// 8. IKON KOMPONEN
+// 7. IKON KOMPONEN
 // ==========================================
 
 $ikonKomponen = [
@@ -148,12 +117,12 @@ $ikonKomponen = [
 ];
 
 // ==========================================
-// 9. MENGOLAH REKOMENDASI KOMPONEN
+// 8. MENGOLAH REKOMENDASI KOMPONEN
 // ==========================================
 
 $spesifikasi = [];
 
-foreach ($hasilForward["komponen"] as $item) {
+foreach (($hasilForward["komponen"] ?? []) as $item) {
 
     $kategori = trim($item["kategori"] ?? "");
 
@@ -165,7 +134,8 @@ foreach ($hasilForward["komponen"] as $item) {
     $namaKomponen = trim($item["nama_komponen"] ?? "");
     $detail = trim($item["spesifikasi"] ?? "");
 
-    // Penyesuaian processor
+    // Penyesuaian pilihan processor
+
     if (strcasecmp($kategori, "Processor") === 0) {
 
         $pilihan = preg_split(
@@ -196,6 +166,7 @@ foreach ($hasilForward["komponen"] as $item) {
                 stripos($detailPilihan[0], "AMD") !== false
             )
         ) {
+
             if ($processor === "intel") {
                 $detail = trim($detailPilihan[0]);
             } elseif ($processor === "amd") {
@@ -219,20 +190,7 @@ foreach ($hasilForward["komponen"] as $item) {
     ];
 }
 
-// ==========================================
-// 10. DATA INFERENSI
-// ==========================================
-
-$faktaAwal = $hasilForward["fakta_awal"] ?? [];
-$faktaAktif = $hasilForward["fakta_aktif"] ?? [];
-$kesimpulan = $hasilForward["kesimpulan"] ?? [];
-$aturanAktif = $hasilForward["aturan_aktif"] ?? [];
-$riwayat = $hasilForward["riwayat_inferensi"] ?? [];
-
 $jumlahKomponen = count($spesifikasi);
-$jumlahAturan = count($aturanAktif);
-$jumlahFaktaBaru = count($hasilForward["kesimpulan"] ?? []);
-$jumlahIterasi = $hasilForward["jumlah_iterasi"] ?? 0;
 
 ?>
 
@@ -273,6 +231,8 @@ a {
     color: inherit;
 }
 
+/* NAVBAR */
+
 .navbar {
     height: 76px;
     padding: 0 8%;
@@ -304,12 +264,16 @@ a {
     color: #58aaff;
 }
 
+/* CONTAINER */
+
 .container {
     width: 84%;
     max-width: 1200px;
     margin: auto;
     padding: 60px 0 90px;
 }
+
+/* HERO */
 
 .hero {
     padding: 45px;
@@ -360,6 +324,8 @@ a {
     font-weight: 700;
 }
 
+/* SECTION */
+
 .section-heading {
     margin: 42px 0 20px;
 }
@@ -376,6 +342,8 @@ a {
     line-height: 1.7;
 }
 
+/* RINGKASAN */
+
 .summary-grid {
     display: grid;
     grid-template-columns: repeat(4,1fr);
@@ -387,6 +355,12 @@ a {
     border: 1px solid #252e3b;
     border-radius: 15px;
     padding: 20px;
+    transition: .3s;
+}
+
+.summary-card:hover {
+    border-color: #438edb;
+    transform: translateY(-3px);
 }
 
 .summary-card small {
@@ -400,6 +374,8 @@ a {
     font-size: 14px;
     line-height: 1.5;
 }
+
+/* KELAS PC */
 
 .class-card {
     padding: 27px;
@@ -436,6 +412,8 @@ a {
     color: #65b3ff;
     font-size: 25px;
 }
+
+/* KOMPONEN */
 
 .component-grid {
     display: grid;
@@ -502,175 +480,7 @@ a {
     line-height: 1.7;
 }
 
-/* STATISTIK INFERENSI */
-
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3,1fr);
-    gap: 15px;
-}
-
-.stat-card {
-    background: #121923;
-    border: 1px solid #283748;
-    border-radius: 15px;
-    padding: 22px;
-}
-
-.stat-card small {
-    color: #8999ad;
-    font-size: 11px;
-    display: block;
-    margin-bottom: 12px;
-}
-
-.stat-card strong {
-    font-family: 'Manrope', sans-serif;
-    font-size: 28px;
-    color: #63b4ff;
-}
-
-/* FAKTA */
-
-.fact-box {
-    background: #111923;
-    border: 1px solid #293748;
-    border-radius: 16px;
-    padding: 24px;
-}
-
-.fact-list {
-    display: grid;
-    grid-template-columns: repeat(2,1fr);
-    gap: 12px;
-}
-
-.fact-item {
-    padding: 14px;
-    background: #182333;
-    border: 1px solid #2b4059;
-    border-radius: 10px;
-}
-
-.fact-item strong {
-    display: block;
-    color: #9dccff;
-    font-size: 13px;
-    margin-bottom: 5px;
-}
-
-.fact-item span {
-    color: #8193a9;
-    font-size: 11px;
-}
-
-/* RIWAYAT ATURAN */
-
-.method-card {
-    padding: 25px;
-    background: #101720;
-    border: 1px solid #263343;
-    border-radius: 17px;
-}
-
-.method-card > p {
-    color: #98a5b7;
-    font-size: 13px;
-    line-height: 1.8;
-    margin-top: 12px;
-}
-
-.rule-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 9px;
-    margin-top: 18px;
-}
-
-.rule-item {
-    padding: 9px 14px;
-    border-radius: 8px;
-    border: 1px solid #2a4562;
-    background: #17283c;
-    color: #8fc6ff;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-/* TAHAP INFERENSI */
-
-.inference-list {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-}
-
-.inference-item {
-    position: relative;
-    padding: 22px;
-    background: #121923;
-    border: 1px solid #293748;
-    border-radius: 15px;
-}
-
-.inference-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 15px;
-}
-
-.inference-header strong {
-    color: #71baff;
-    font-size: 14px;
-}
-
-.inference-header span {
-    color: #63d6a1;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.inference-item small {
-    color: #8393a8;
-    font-size: 11px;
-    display: block;
-    margin-bottom: 9px;
-}
-
-.inference-item p {
-    color: #d5dfeb;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-.inference-result {
-    margin-top: 15px;
-    padding: 13px;
-    border-radius: 9px;
-    background: #192a3e;
-    border: 1px solid #2b4867;
-    color: #9dccff;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-/* KESIMPULAN */
-
-.conclusion-box {
-    padding: 23px;
-    background: linear-gradient(120deg,#142538,#111a27);
-    border: 1px solid #315273;
-    border-radius: 15px;
-}
-
-.conclusion-box p {
-    color: #a8bad0;
-    font-size: 13px;
-    line-height: 1.8;
-    margin-top: 10px;
-}
+/* HASIL KOSONG */
 
 .empty-result {
     padding: 24px;
@@ -680,6 +490,8 @@ a {
     color: #ffc18a;
     line-height: 1.7;
 }
+
+/* TOMBOL */
 
 .actions {
     display: flex;
@@ -716,6 +528,13 @@ a {
     background: #151c27;
 }
 
+.btn-secondary:hover {
+    border-color: #58aaff;
+    color: #58aaff;
+}
+
+/* FOOTER */
+
 footer {
     border-top: 1px solid #202631;
     padding: 25px 8%;
@@ -724,7 +543,10 @@ footer {
     font-size: 12px;
 }
 
+/* RESPONSIVE */
+
 @media(max-width:850px) {
+
     .container {
         width: 90%;
     }
@@ -735,6 +557,7 @@ footer {
 }
 
 @media(max-width:600px) {
+
     .navbar {
         padding: 0 5%;
     }
@@ -747,8 +570,7 @@ footer {
         padding: 27px;
     }
 
-    .component-grid,
-    .fact-list {
+    .component-grid {
         grid-template-columns: 1fr;
     }
 
@@ -756,12 +578,12 @@ footer {
         grid-template-columns: 1fr 1fr;
     }
 
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
-
     .class-card h3 {
         font-size: 21px;
+    }
+
+    .actions .btn {
+        width: 100%;
     }
 }
 
@@ -802,13 +624,13 @@ footer {
 
         <p>
             Sistem telah menganalisis jawaban konsultasi menggunakan
-            metode Forward Chaining. Berikut hasil rekomendasi,
-            fakta, aturan, dan tahapan penalaran yang digunakan.
+            metode Forward Chaining. Berikut adalah hasil rekomendasi
+            spesifikasi komputer yang sesuai dengan kebutuhan dan anggaran Anda.
         </p>
 
         <div class="status">
             <i class="fa-solid fa-circle-check"></i>
-            Proses analisis selesai
+            Rekomendasi berhasil dibuat
         </div>
 
     </section>
@@ -844,17 +666,17 @@ footer {
 
     </section>
 
-    <!-- HASIL KELAS -->
+    <!-- KELAS REKOMENDASI -->
 
     <div class="section-heading">
         <h2>Kelas Rekomendasi PC</h2>
-        <p>Kesimpulan utama dari proses inferensi.</p>
+        <p>Kelas komputer yang dihasilkan berdasarkan kebutuhan dan anggaran Anda.</p>
     </div>
 
     <section class="class-card">
 
         <div>
-            <small>HASIL FORWARD CHAINING</small>
+            <small>HASIL REKOMENDASI</small>
             <h3><?= e($kelas); ?></h3>
         </div>
 
@@ -864,37 +686,13 @@ footer {
 
     </section>
 
-    <!-- STATISTIK -->
-
-    <div class="section-heading">
-        <h2>Statistik Proses Inferensi</h2>
-        <p>Ringkasan aktivitas mesin Forward Chaining.</p>
-    </div>
-
-    <section class="stats-grid">
-
-        <div class="stat-card">
-            <small>Fakta Awal</small>
-            <strong><?= count($faktaAwal); ?></strong>
-        </div>
-
-        <div class="stat-card">
-            <small>Aturan Aktif</small>
-            <strong><?= $jumlahAturan; ?></strong>
-        </div>
-
-        <div class="stat-card">
-            <small>Iterasi Inferensi</small>
-            <strong><?= $jumlahIterasi; ?></strong>
-        </div>
-
-    </section>
-
-    <!-- SPESIFIKASI -->
+    <!-- SPESIFIKASI KOMPONEN -->
 
     <div class="section-heading">
         <h2>Spesifikasi Komponen</h2>
-        <p><?= $jumlahKomponen; ?> komponen diperoleh dari database rekomendasi.</p>
+        <p>
+            <?= $jumlahKomponen; ?> komponen rekomendasi berdasarkan hasil analisis sistem pakar.
+        </p>
     </div>
 
     <?php if (!empty($spesifikasi)): ?>
@@ -939,243 +737,6 @@ footer {
         </div>
 
     <?php endif; ?>
-
-    <!-- FAKTA AWAL -->
-
-    <div class="section-heading">
-        <h2>Fakta Awal</h2>
-        <p>Fakta yang diperoleh dari jawaban konsultasi pengguna.</p>
-    </div>
-
-    <section class="fact-box">
-
-        <div class="fact-list">
-
-            <?php foreach ($faktaAwal as $idFakta): ?>
-
-                <?php
-                $f = $namaFakta[$idFakta] ?? null;
-                ?>
-
-                <?php if ($f): ?>
-
-                    <div class="fact-item">
-                        <strong><?= e($f["kode"]); ?></strong>
-                        <span><?= e($f["nama_fakta"]); ?></span>
-                    </div>
-
-                <?php endif; ?>
-
-            <?php endforeach; ?>
-
-        </div>
-
-    </section>
-
-    <!-- FAKTA BARU -->
-
-    <div class="section-heading">
-        <h2>Fakta Hasil Inferensi</h2>
-        <p>Fakta baru yang berhasil diperoleh setelah pencocokan aturan.</p>
-    </div>
-
-    <section class="fact-box">
-
-        <div class="fact-list">
-
-            <?php if (!empty($kesimpulan)): ?>
-
-                <?php foreach ($kesimpulan as $f): ?>
-
-                    <div class="fact-item">
-                        <strong><?= e($f["kode"]); ?></strong>
-                        <span><?= e($f["nama_fakta"]); ?></span>
-                    </div>
-
-                <?php endforeach; ?>
-
-            <?php else: ?>
-
-                <p>Belum ada fakta baru yang dihasilkan.</p>
-
-            <?php endif; ?>
-
-        </div>
-
-    </section>
-
-    <!-- ATURAN AKTIF -->
-
-    <div class="section-heading">
-        <h2>Aturan Produksi yang Aktif</h2>
-        <p>Daftar aturan database yang seluruh syaratnya terpenuhi.</p>
-    </div>
-
-    <section class="method-card">
-
-        <h3>
-            <i class="fa-solid fa-code-branch"></i>
-            Rule Activation
-        </h3>
-
-        <p>
-            Aturan aktif merupakan aturan yang seluruh fakta
-            prasyaratnya telah ditemukan dalam kumpulan fakta aktif.
-        </p>
-
-        <div class="rule-list">
-
-            <?php if (!empty($aturanAktif)): ?>
-
-                <?php foreach ($aturanAktif as $kode): ?>
-
-                    <span class="rule-item">
-                        <i class="fa-solid fa-check"></i>
-                        <?= e($kode); ?>
-                    </span>
-
-                <?php endforeach; ?>
-
-            <?php else: ?>
-
-                <span class="rule-item">
-                    Belum ada aturan aktif
-                </span>
-
-            <?php endif; ?>
-
-        </div>
-
-    </section>
-
-    <!-- RIWAYAT INFERENSI -->
-
-    <div class="section-heading">
-        <h2>Riwayat Proses Forward Chaining</h2>
-        <p>Urutan aturan yang berhasil diproses oleh mesin inferensi.</p>
-    </div>
-
-    <?php if (!empty($riwayat)): ?>
-
-        <section class="inference-list">
-
-            <?php foreach ($riwayat as $index => $proses): ?>
-
-                <article class="inference-item">
-
-                    <div class="inference-header">
-
-                        <strong>
-                            Tahap <?= $index + 1; ?> —
-                            <?= e($proses["aturan"]); ?>
-                        </strong>
-
-                        <span>
-                            <i class="fa-solid fa-circle-check"></i>
-                            <?= e($proses["status"]); ?>
-                        </span>
-
-                    </div>
-
-                    <small>
-                        Iterasi ke-<?= e($proses["iterasi"]); ?>
-                    </small>
-
-                    <p>
-                        <strong>Fakta prasyarat:</strong>
-                    </p>
-
-                    <?php foreach ($proses["syarat"] as $idSyarat): ?>
-
-                        <?php
-                        $faktaSyarat = $namaFakta[$idSyarat] ?? null;
-                        ?>
-
-                        <p>
-                            <?php if ($faktaSyarat): ?>
-                                <?= e($faktaSyarat["kode"]); ?>
-                                — <?= e($faktaSyarat["nama_fakta"]); ?>
-                            <?php else: ?>
-                                Fakta ID <?= e($idSyarat); ?>
-                            <?php endif; ?>
-                        </p>
-
-                    <?php endforeach; ?>
-
-                    <div class="inference-result">
-
-                        <strong>Kesimpulan aturan:</strong>
-
-                        <?php
-                        $hasilId = (int)$proses["hasil"];
-                        $faktaHasil = $namaFakta[$hasilId] ?? null;
-                        ?>
-
-                        <p>
-                            <?php if ($faktaHasil): ?>
-
-                                <?= e($faktaHasil["kode"]); ?>
-                                — <?= e($faktaHasil["nama_fakta"]); ?>
-
-                            <?php else: ?>
-
-                                Fakta ID <?= e($hasilId); ?>
-
-                            <?php endif; ?>
-                        </p>
-
-                    </div>
-
-                </article>
-
-            <?php endforeach; ?>
-
-        </section>
-
-    <?php else: ?>
-
-        <div class="empty-result">
-            Belum ada riwayat inferensi yang berhasil dijalankan.
-        </div>
-
-    <?php endif; ?>
-
-    <!-- PENJELASAN METODE -->
-
-    <div class="section-heading">
-        <h2>Kesimpulan Sistem Pakar</h2>
-        <p>Penjelasan proses pengambilan keputusan sistem.</p>
-    </div>
-
-    <section class="conclusion-box">
-
-        <h3>
-            <i class="fa-solid fa-brain"></i>
-            Analisis Forward Chaining
-        </h3>
-
-        <p>
-            Sistem memulai proses dengan <?= count($faktaAwal); ?>
-            fakta awal dari jawaban konsultasi. Selanjutnya,
-            mesin inferensi mencocokkan fakta tersebut dengan
-            aturan produksi yang tersimpan dalam database.
-        </p>
-
-        <p>
-            Sebanyak <?= $jumlahAturan; ?> aturan berhasil diaktifkan
-            melalui <?= $jumlahIterasi; ?> iterasi pemeriksaan.
-            Proses menghasilkan <?= $jumlahFaktaBaru; ?> fakta
-            kesimpulan dan kelas rekomendasi
-            <strong><?= e($kelas); ?></strong>.
-        </p>
-
-        <p>
-            Berdasarkan kesimpulan tersebut, sistem mengambil
-            <?= $jumlahKomponen; ?> rekomendasi komponen komputer
-            dari database.
-        </p>
-
-    </section>
 
     <!-- TOMBOL -->
 
